@@ -6,6 +6,7 @@ use Hwkdo\BueLaravel\Facades\BueLaravel;
 use Hwkdo\IntranetAppPacktrack\Models\Packetdienst;
 use Hwkdo\IntranetAppPacktrack\Models\Paket;
 use Hwkdo\IntranetAppPacktrack\Notifications\PaketEmpfangNotification;
+use Hwkdo\IntranetAppPacktrack\Support\UnbekannterLieferant;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -43,7 +44,61 @@ new #[Layout('layouts::app')] #[Title('PackTrack – Paketannahme')] class exten
     #[Computed]
     public function lieferantenListe(): \Illuminate\Support\Collection
     {
-        return BueLaravel::getLieferanten($this->lieferantSuche);
+        $liste = BueLaravel::getLieferanten($this->lieferantSuche)->values();
+
+        $hatUnbekannt = $liste->contains(
+            fn (object $row): bool => UnbekannterLieferant::ist((string) $row->lieferantennummer),
+        );
+
+        if (! $hatUnbekannt && $this->sollUnbekanntenLieferantenAnzeigen()) {
+            $liste->prepend($this->unbekannterLieferantOption());
+        }
+
+        if ($this->lieferant !== '' && ! UnbekannterLieferant::ist($this->lieferant)) {
+            $istEnthalten = $liste->contains(
+                fn (object $row): bool => (string) $row->lieferantennummer === $this->lieferant,
+            );
+
+            if (! $istEnthalten) {
+                $ausgewaehlt = BueLaravel::getLieferantByNummer($this->lieferant);
+
+                if ($ausgewaehlt !== null) {
+                    $liste->prepend($ausgewaehlt);
+                }
+            }
+        }
+
+        return $liste;
+    }
+
+    public function unbekanntenLieferantenWaehlen(): void
+    {
+        $this->lieferant = UnbekannterLieferant::NUMMER;
+        $this->lieferantSuche = '';
+    }
+
+    private function sollUnbekanntenLieferantenAnzeigen(): bool
+    {
+        if (UnbekannterLieferant::ist($this->lieferant) || trim($this->lieferantSuche) === '') {
+            return true;
+        }
+
+        $suche = mb_strtolower(trim($this->lieferantSuche));
+
+        $trifftName = mb_strlen($suche) >= 3
+            && str_contains(mb_strtolower(UnbekannterLieferant::ANZEIGENAME), $suche);
+
+        $trifftNummer = mb_strlen($suche) >= 4
+            && str_starts_with(UnbekannterLieferant::NUMMER, $suche);
+
+        return $trifftName || $trifftNummer;
+    }
+
+    private function unbekannterLieferantOption(): object
+    {
+        return UnbekannterLieferant::option(
+            BueLaravel::getLieferantByNummer(UnbekannterLieferant::NUMMER),
+        );
     }
 
     public function updated(string $property): void
@@ -105,8 +160,10 @@ new #[Layout('layouts::app')] #[Title('PackTrack – Paketannahme')] class exten
         $lieferantNr = null;
         if ($this->lieferant !== '') {
             $lieferantEntry = BueLaravel::getLieferantByNummer($this->lieferant);
-            $lieferantName = $lieferantEntry?->lieferantenname;
             $lieferantNr = $this->lieferant;
+            $lieferantName = UnbekannterLieferant::ist($this->lieferant)
+                ? UnbekannterLieferant::anzeigename($lieferantEntry)
+                : $lieferantEntry?->lieferantenname;
         }
 
         foreach ($this->nummern as &$eintrag) {
@@ -144,7 +201,7 @@ new #[Layout('layouts::app')] #[Title('PackTrack – Paketannahme')] class exten
                 empfaenger: $empfaenger,
                 packetdienst: $packetdienst->name,
                 anzahl: $gespeicherteAnzahl,
-                lieferant: $this->lieferant ?: null,
+                lieferant: $lieferantName ?: ($lieferantNr ?: null),
                 bemerkung: $this->bemerkung ?: null,
             ));
 
@@ -227,14 +284,21 @@ new #[Layout('layouts::app')] #[Title('PackTrack – Paketannahme')] class exten
 
                         <flux:field>
                             <flux:label>Lieferant / Absender</flux:label>
-                            <flux:select variant="listbox" searchable :filter="false" wire:model="lieferant" placeholder="Lieferant wählen ...">
-                                <x-slot name="search">
-                                    <flux:select.search wire:model.live.debounce.300ms="lieferantSuche" placeholder="Lieferant suchen ..." />
-                                </x-slot>
-                                @foreach($this->lieferantenListe as $lieferantOption)
-                                    <flux:select.option value="{{ $lieferantOption->lieferantennummer }}" wire:key="{{ $lieferantOption->lieferantennummer }}">{{ $lieferantOption->lieferantenname }}</flux:select.option>
-                                @endforeach
-                            </flux:select>
+                            <div class="flex items-center gap-2">
+                                <div class="min-w-0 flex-1">
+                                    <flux:select variant="listbox" searchable :filter="false" wire:model="lieferant" placeholder="Lieferant wählen ...">
+                                        <x-slot name="search">
+                                            <flux:select.search wire:model.live.debounce.300ms="lieferantSuche" placeholder="Lieferant suchen ..." />
+                                        </x-slot>
+                                        @foreach($this->lieferantenListe as $lieferantOption)
+                                            <flux:select.option value="{{ $lieferantOption->lieferantennummer }}" wire:key="{{ $lieferantOption->lieferantennummer }}">{{ $lieferantOption->lieferantenname }}</flux:select.option>
+                                        @endforeach
+                                    </flux:select>
+                                </div>
+                                <flux:button type="button" wire:click="unbekanntenLieferantenWaehlen" variant="filled" class="shrink-0">
+                                    Unbekannt
+                                </flux:button>
+                            </div>
                         </flux:field>
 
                         <flux:field>
