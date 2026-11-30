@@ -63,6 +63,7 @@ class IntranetAppPacktrack implements IntranetAppInterface, ProvidesBackgroundAc
                 appName: self::app_name(),
                 mandatory: true,
                 defaultChannels: ['inbox', 'mail'],
+                requiredChannels: ['mail'],
             ),
             new NotificationTypeDefinition(
                 key: 'packtrack.paket_ausgabe',
@@ -71,6 +72,7 @@ class IntranetAppPacktrack implements IntranetAppInterface, ProvidesBackgroundAc
                 appName: self::app_name(),
                 mandatory: true,
                 defaultChannels: ['inbox', 'mail'],
+                requiredChannels: ['mail'],
             ),
             new NotificationTypeDefinition(
                 key: 'packtrack.paket_reminder',
