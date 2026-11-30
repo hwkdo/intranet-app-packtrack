@@ -7,7 +7,6 @@ namespace Hwkdo\IntranetAppPacktrack\Notifications;
 use App\Models\User;
 use Hwkdo\IntranetAppBase\Notifications\IntranetNotification;
 use Hwkdo\IntranetAppPacktrack\IntranetAppPacktrack;
-use Hwkdo\IntranetAppPacktrack\Models\Paket;
 use Illuminate\Notifications\Messages\MailMessage;
 
 class PaketReminderNotification extends IntranetNotification
@@ -28,7 +27,9 @@ class PaketReminderNotification extends IntranetNotification
     {
         return (new MailMessage)
             ->subject('Erinnerung: Pakete abholen')
-            ->line("Sie haben {$this->anzahlOffen} offene Paket(e) an der Poststelle.")
+            ->line($this->anzahlOffen === 1
+                ? 'Sie haben noch ein Paket an der Poststelle. Bitte holen Sie es ab.'
+                : 'Sie haben noch '.$this->anzahlOffen.' Pakete an der Poststelle. Bitte holen Sie sie ab.')
             ->action('Packtrack öffnen', route('apps.packtrack.index'));
     }
 
@@ -39,7 +40,9 @@ class PaketReminderNotification extends IntranetNotification
     {
         return $this->inboxPayload(
             title: 'Pakete warten auf Abholung',
-            body: "{$this->anzahlOffen} offene Paket(e).",
+            body: $this->anzahlOffen === 1
+                ? 'Ein Paket wartet auf Abholung.'
+                : $this->anzahlOffen.' Pakete warten auf Abholung.',
             url: route('apps.packtrack.index'),
             appIdentifier: IntranetAppPacktrack::identifier(),
         );

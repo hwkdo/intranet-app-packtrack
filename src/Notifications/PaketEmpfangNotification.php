@@ -34,11 +34,19 @@ class PaketEmpfangNotification extends IntranetNotification
         $settings = IntranetAppPacktrackSettings::current()?->settings;
         $oeffnungszeiten = $settings?->oeffnungszeiten ?? 'Mo–Fr 8:00–16:00 Uhr';
 
+        $eingang = $this->anzahl === 1
+            ? 'Es ist ein Paket für Sie eingegangen'
+            : 'Es sind '.$this->anzahl.' Pakete für Sie eingegangen';
+
+        $offen = $anzahlGesamt === 1
+            ? 'Zur Abholung liegt insgesamt 1 Paket bereit.'
+            : 'Zur Abholung liegen insgesamt '.$anzahlGesamt.' Pakete bereit.';
+
         return (new MailMessage)
             ->subject('Pakete an der Poststelle')
-            ->line("Es {$this->anzahl} Paket(e) für Sie eingegangen ({$this->packetdienst}).")
-            ->line("Abholung insgesamt offen: {$anzahlGesamt}")
-            ->line("Öffnungszeiten: {$oeffnungszeiten}")
+            ->line($eingang.' ('.$this->packetdienst.').')
+            ->line($offen)
+            ->line('Öffnungszeiten: '.$oeffnungszeiten)
             ->action('Packtrack öffnen', route('apps.packtrack.index'));
     }
 
@@ -49,7 +57,7 @@ class PaketEmpfangNotification extends IntranetNotification
     {
         return $this->inboxPayload(
             title: 'Pakete an der Poststelle',
-            body: "{$this->anzahl} Paket(e) eingegangen ({$this->packetdienst}).",
+            body: ($this->anzahl === 1 ? 'Ein Paket ist' : $this->anzahl.' Pakete sind').' eingegangen ('.$this->packetdienst.').',
             url: route('apps.packtrack.index'),
             appIdentifier: IntranetAppPacktrack::identifier(),
         );

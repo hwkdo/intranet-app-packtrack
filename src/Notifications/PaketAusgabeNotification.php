@@ -25,9 +25,13 @@ class PaketAusgabeNotification extends IntranetNotification
 
     public function toMail(object $notifiable): MailMessage
     {
+        $satz = $this->anzahl === 1
+            ? 'Ein Paket wurde an Sie ausgegeben.'
+            : $this->anzahl.' Pakete wurden an Sie ausgegeben.';
+
         return (new MailMessage)
             ->subject('Pakete ausgegeben')
-            ->line("{$this->anzahl} Paket(e) wurden an Sie ausgegeben.")
+            ->line($satz)
             ->action('Packtrack öffnen', route('apps.packtrack.index'));
     }
 
@@ -38,7 +42,9 @@ class PaketAusgabeNotification extends IntranetNotification
     {
         return $this->inboxPayload(
             title: 'Pakete ausgegeben',
-            body: "{$this->anzahl} Paket(e) wurden ausgegeben.",
+            body: $this->anzahl === 1
+                ? 'Ein Paket wurde ausgegeben.'
+                : $this->anzahl.' Pakete wurden ausgegeben.',
             url: route('apps.packtrack.index'),
             appIdentifier: IntranetAppPacktrack::identifier(),
         );
